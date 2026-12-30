@@ -1,0 +1,792 @@
+<div class="app-shell">
+  <!-- Toast Notification -->
+  <div *ngIf="toast" class="toast" [ngClass]="'toast-' + toast.type" role="status" aria-live="polite">
+    <span class="toast-icon" aria-hidden="true">
+      <svg *ngIf="toast.type === 'success'" viewBox="0 0 20 20" fill="currentColor">
+        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+      </svg>
+      <svg *ngIf="toast.type === 'error'" viewBox="0 0 20 20" fill="currentColor">
+        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
+      </svg>
+      <svg *ngIf="toast.type === 'info'" viewBox="0 0 20 20" fill="currentColor">
+        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/>
+      </svg>
+    </span>
+    <span class="toast-message">{{ toast.message }}</span>
+    <button type="button" class="toast-close" (click)="dismissToast()" aria-label="Dismiss notification">
+      <svg viewBox="0 0 20 20" fill="currentColor">
+        <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/>
+      </svg>
+    </button>
+  </div>
+
+  <div class="dashboard-container">
+    <!-- Top Brand Header -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 21h18"/>
+            <path d="M3 10h18"/>
+            <path d="M5 6l7-3 7 3"/>
+            <path d="M4 10v11"/>
+            <path d="M20 10v11"/>
+            <path d="M8 14v3"/>
+            <path d="M12 14v3"/>
+            <path d="M16 14v3"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>AI Bank Statement Dashboard</h1>
+          <p class="subtitle">Parse PDF statements, categorize spending &amp; unlock AI insights</p>
+        </div>
+      </div>
+
+      <div class="header-status" *ngIf="transactions.length > 0">
+        <span class="status-dot"></span>
+        <span>{{ transactions.length }} records loaded</span>
+        <span class="status-divider">·</span>
+        <strong [ngClass]="netBalance >= 0 ? 'text-success' : 'text-danger'">
+          {{ netBalance | currency:'INR':'symbol':'1.0-0' }} net
+        </strong>
+      </div>
+    </header>
+
+    <!-- Statement Upload Workbench Card -->
+    <section class="upload-card" aria-label="Import bank statement">
+      <div class="upload-card-grid">
+        <!-- Custom File Picker -->
+        <div class="file-picker" [class.has-file]="selectedFile">
+          <input #fileInput type="file" id="statement-file" class="file-input-hidden" (change)="onFileSelected($event)" accept=".pdf">
+          <label for="statement-file" class="file-picker-label">
+            <span class="file-icon" aria-hidden="true">
+              <svg *ngIf="!selectedFile" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+              <svg *ngIf="selectedFile" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <line x1="16" y1="13" x2="8" y2="13"/>
+                <line x1="16" y1="17" x2="8" y2="17"/>
+              </svg>
+            </span>
+            <span class="file-text" *ngIf="!selectedFile">
+              <strong>Choose statement PDF</strong>
+              <small>Click to browse your ICICI or SBI PDF</small>
+            </span>
+            <span class="file-text" *ngIf="selectedFile">
+              <strong class="file-name">{{ selectedFile.name }}</strong>
+              <small>{{ formatFileSize(selectedFile.size) }} · Ready to process</small>
+            </span>
+          </label>
+          <button
+            *ngIf="selectedFile"
+            type="button"
+            class="file-clear-btn"
+            (click)="clearSelectedFile(fileInput)"
+            title="Remove selected file"
+            aria-label="Remove selected file">
+            <svg viewBox="0 0 20 20" fill="currentColor">
+              <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Bank & Password Inputs -->
+        <div class="upload-fields">
+          <div class="field-group field-bank">
+            <label for="bank-select">Bank</label>
+            <select id="bank-select" [(ngModel)]="bankName" class="control">
+              <option value="ICICI">ICICI Bank</option>
+              <option value="SBI">SBI Bank</option>
+            </select>
+          </div>
+
+          <div class="field-group field-password">
+            <label for="pdf-password">PDF Password <span class="optional-tag">optional</span></label>
+            <div class="input-with-icon">
+              <input
+                id="pdf-password"
+                [type]="showPassword ? 'text' : 'password'"
+                [(ngModel)]="pdfPassword"
+                placeholder="Enter password if locked"
+                class="control has-right-icon">
+              <button
+                type="button"
+                class="icon-inside-btn"
+                (click)="showPassword = !showPassword"
+                [attr.aria-label]="showPassword ? 'Hide password' : 'Show password'"
+                title="Toggle password visibility">
+                <svg *ngIf="!showPassword" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+                <svg *ngIf="showPassword" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                  <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                  <line x1="1" y1="1" x2="23" y2="23"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Upload Actions -->
+        <div class="upload-actions">
+          <button
+            type="button"
+            (click)="onUpload()"
+            [disabled]="!selectedFile || loading"
+            class="btn btn-primary">
+            <span *ngIf="loading" class="spinner-inline" aria-hidden="true"></span>
+            <svg *ngIf="!loading" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+            </svg>
+            <span>{{ loading ? 'Processing...' : 'Process PDF' }}</span>
+          </button>
+
+          <button
+            type="button"
+            (click)="downloadUnlocked()"
+            [disabled]="!selectedFile || !pdfPassword"
+            class="btn btn-secondary"
+            title="Download an unlocked copy of the PDF">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+              <path d="M7 11V7a5 5 0 0 1 9.9-1"/>
+            </svg>
+            <span>Unlock PDF</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Primary Segmented Navigation -->
+    <nav class="nav-tabs" role="tablist" aria-label="Dashboard sections">
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="activeTab === 'transactions'"
+        [class.active]="activeTab === 'transactions'"
+        (click)="activeTab = 'transactions'">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
+        </svg>
+        <span>Records</span>
+        <span *ngIf="transactions.length > 0" class="tab-badge">{{ transactions.length }}</span>
+      </button>
+
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="activeTab === 'analytics'"
+        [class.active]="activeTab === 'analytics'"
+        (click)="activeTab = 'analytics'">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21.21 15.89A10 10 0 1 1 8 2.83"/>
+          <path d="M22 12A10 10 0 0 0 12 2v10z"/>
+        </svg>
+        <span>Summary</span>
+      </button>
+
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="activeTab === 'trends'"
+        [class.active]="activeTab === 'trends'"
+        (click)="activeTab = 'trends'">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/>
+          <polyline points="17 6 23 6 23 12"/>
+        </svg>
+        <span>Trends</span>
+      </button>
+
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="activeTab === 'aianalysys'"
+        [class.active]="activeTab === 'aianalysys'"
+        [class.tab-ai]="true"
+        (click)="activeTab = 'aianalysys'">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3l1.912 5.813a2 2 0 0 0 1.275 1.275L21 12l-5.813 1.912a2 2 0 0 0-1.275 1.275L12 21l-1.912-5.813a2 2 0 0 0-1.275-1.275L3 12l5.813-1.912a2 2 0 0 0 1.275-1.275L12 3z"/>
+        </svg>
+        <span>AI Assistant</span>
+      </button>
+    </nav>
+
+    <!-- ===================== RECORDS TAB ===================== -->
+    <main *ngIf="activeTab === 'transactions'" class="tab-panel">
+      <!-- Filter Toolbar -->
+      <div class="surface-card toolbar-card">
+        <div class="toolbar-left">
+          <div class="field-group inline">
+            <label for="month-select">Month</label>
+            <select id="month-select" [(ngModel)]="selectedMonth" class="control">
+              <option *ngFor="let m of months" [value]="m.val">{{ m.name }}</option>
+            </select>
+          </div>
+
+          <div class="field-group inline">
+            <label for="year-select">Year</label>
+            <select id="year-select" [(ngModel)]="selectedYear" class="control">
+              <option *ngFor="let y of years" [value]="y">{{ y }}</option>
+            </select>
+          </div>
+
+          <button type="button" (click)="fetchFromDb()" [disabled]="loading" class="btn btn-primary">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <span>Fetch from DB</span>
+          </button>
+        </div>
+
+        <div class="toolbar-right">
+          <button type="button" (click)="deleteMonthData()" class="btn btn-danger-outline">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"/>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+              <path d="M10 11v6M14 11v6"/>
+              <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+            </svg>
+            <span>Clear Month</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Loading State -->
+      <div *ngIf="loading" class="surface-card state-card">
+        <div class="loader-spinner" aria-hidden="true"></div>
+        <h3>Reading and categorizing transactions...</h3>
+        <p>This may take a moment while we process your statement.</p>
+      </div>
+
+      <!-- Empty State -->
+      <div *ngIf="!loading && transactions.length === 0" class="surface-card state-card empty-state">
+        <div class="empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="5" width="20" height="14" rx="2"/>
+            <line x1="2" y1="10" x2="22" y2="10"/>
+          </svg>
+        </div>
+        <h3>No transactions loaded yet</h3>
+        <p>Upload a bank statement PDF above to extract transactions, or select a month and fetch saved records from the database.</p>
+        <div class="empty-actions">
+          <button type="button" (click)="fetchFromDb()" class="btn btn-secondary">
+            Fetch {{ currentMonthLabel }}
+          </button>
+          <button type="button" (click)="addManualTransaction()" class="btn btn-ghost">
+            + Add Manually
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick KPI Strip (shown when transactions exist) -->
+      <div class="mini-kpi-strip" *ngIf="!loading && transactions.length > 0">
+        <div class="mini-kpi">
+          <span class="mini-kpi-label">Total Inflow</span>
+          <strong class="mini-kpi-value text-success">+{{ totalIncome | currency:'INR':'symbol':'1.0-2' }}</strong>
+        </div>
+        <div class="mini-kpi">
+          <span class="mini-kpi-label">Total Outflow</span>
+          <strong class="mini-kpi-value text-danger">-{{ totalExpense | currency:'INR':'symbol':'1.0-2' }}</strong>
+        </div>
+        <div class="mini-kpi">
+          <span class="mini-kpi-label">Net Balance</span>
+          <strong class="mini-kpi-value" [ngClass]="netBalance >= 0 ? 'text-success' : 'text-danger'">
+            {{ netBalance | currency:'INR':'symbol':'1.0-2' }}
+          </strong>
+        </div>
+        <div class="mini-kpi">
+          <span class="mini-kpi-label">Savings Rate</span>
+          <strong class="mini-kpi-value text-primary">
+            {{ savingsRate | number:'1.1-1' }}%
+          </strong>
+        </div>
+      </div>
+
+      <!-- Transactions Table Card -->
+      <section class="surface-card table-card" *ngIf="!loading && transactions.length > 0">
+        <div class="table-header">
+          <div class="table-title-wrap">
+            <h2>Transactions</h2>
+            <span class="count-pill">{{ transactions.length }} records</span>
+          </div>
+          <div class="table-actions">
+            <button type="button" (click)="addManualTransaction()" class="btn btn-secondary btn-sm">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="5" x2="12" y2="19"/>
+                <line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+              <span>Add Transaction</span>
+            </button>
+            <button type="button" (click)="saveAll()" class="btn btn-success btn-sm">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+                <polyline points="17 21 17 13 7 13 7 21"/>
+                <polyline points="7 3 7 8 15 8"/>
+              </svg>
+              <span>Save to Database</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th (click)="sortBy('date')" class="sortable" [class.sorted]="sortColumn === 'date'">
+                  <span>Date</span>
+                  <span class="sort-indicator">{{ getSortIcon('date') }}</span>
+                </th>
+                <th (click)="sortBy('type')" class="sortable" [class.sorted]="sortColumn === 'type'">
+                  <span>Type</span>
+                  <span class="sort-indicator">{{ getSortIcon('type') }}</span>
+                </th>
+                <th (click)="sortBy('amount')" class="sortable col-right" [class.sorted]="sortColumn === 'amount'">
+                  <span>Amount</span>
+                  <span class="sort-indicator">{{ getSortIcon('amount') }}</span>
+                </th>
+                <th (click)="sortBy('category')" class="sortable" [class.sorted]="sortColumn === 'category'">
+                  <span>Category</span>
+                  <span class="sort-indicator">{{ getSortIcon('category') }}</span>
+                </th>
+                <th (click)="sortBy('bankName')" class="sortable" [class.sorted]="sortColumn === 'bankName'">
+                  <span>Bank</span>
+                  <span class="sort-indicator">{{ getSortIcon('bankName') }}</span>
+                </th>
+                <th class="col-actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let item of transactions; let i = index" [class.row-editing]="item.isEditing">
+                <!-- Date -->
+                <td class="cell-date">
+                  <span *ngIf="!item.isEditing" class="tabular">{{ item.date }}</span>
+                  <input *ngIf="item.isEditing" [(ngModel)]="item.date" type="date" class="control control-sm">
+                </td>
+
+                <!-- Type -->
+                <td>
+                  <span *ngIf="!item.isEditing" class="badge" [ngClass]="item.type === 'Credit' ? 'badge-credit' : 'badge-debit'">
+                    <span class="badge-dot"></span>
+                    {{ item.type }}
+                  </span>
+                  <select *ngIf="item.isEditing" [(ngModel)]="item.type" class="control control-sm">
+                    <option value="Debit">Debit</option>
+                    <option value="Credit">Credit</option>
+                  </select>
+                </td>
+
+                <!-- Amount -->
+                <td class="col-right">
+                  <span *ngIf="!item.isEditing" class="amount tabular" [ngClass]="item.type === 'Debit' ? 'text-danger' : 'text-success'">
+                    {{ item.type === 'Debit' ? '−' : '+' }}{{ item.amount | currency:'INR':'symbol':'1.2-2' }}
+                  </span>
+                  <input *ngIf="item.isEditing" [(ngModel)]="item.amount" type="number" class="control control-sm text-right">
+                </td>
+
+                <!-- Category -->
+                <td>
+                  <span *ngIf="!item.isEditing" class="badge badge-category">{{ item.category }}</span>
+                  <select *ngIf="item.isEditing" [(ngModel)]="item.category" class="control control-sm">
+                    <option *ngFor="let cat of availableCategories" [value]="cat">{{ cat }}</option>
+                  </select>
+                </td>
+
+                <!-- Bank Name -->
+                <td>
+                  <span *ngIf="!item.isEditing" class="badge" [ngClass]="getBankBadgeClass(item.bankName)">
+                    {{ item.bankName || '—' }}
+                  </span>
+                  <select *ngIf="item.isEditing" [(ngModel)]="item.bankName" class="control control-sm">
+                    <option value="ICICI">ICICI</option>
+                    <option value="SBI">SBI</option>
+                  </select>
+                </td>
+
+                <!-- Actions -->
+                <td class="col-actions">
+                  <div class="row-actions">
+                    <button
+                      type="button"
+                      class="icon-btn"
+                      [class.icon-btn-save]="item.isEditing"
+                      (click)="toggleEdit(item)"
+                      [title]="item.isEditing ? 'Apply changes' : 'Edit row'"
+                      [attr.aria-label]="item.isEditing ? 'Save row' : 'Edit row'">
+                      <svg *ngIf="!item.isEditing" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                      </svg>
+                      <svg *ngIf="item.isEditing" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"/>
+                      </svg>
+                    </button>
+
+                    <button
+                      type="button"
+                      class="icon-btn icon-btn-danger"
+                      (click)="deleteItem(i)"
+                      title="Delete transaction"
+                      aria-label="Delete transaction">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="3 6 5 6 21 6"/>
+                        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                        <path d="M10 11v6M14 11v6"/>
+                      </svg>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- ===================== ANALYTICS / SUMMARY TAB ===================== -->
+    <main *ngIf="activeTab === 'analytics'" class="tab-panel analytics-view">
+      <!-- KPI Stat Cards -->
+      <div class="stats-grid">
+        <div class="stat-card stat-income">
+          <div class="stat-card-top">
+            <span class="stat-label">Total Income</span>
+            <span class="stat-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="19" x2="12" y2="5"/>
+                <polyline points="5 12 12 5 19 12"/>
+              </svg>
+            </span>
+          </div>
+          <h2 class="tabular">{{ totalIncome | currency:'INR':'symbol':'1.0-2' }}</h2>
+          <p class="stat-footnote">All credited transactions</p>
+        </div>
+
+        <div class="stat-card stat-expense">
+          <div class="stat-card-top">
+            <span class="stat-label">Total Expenses</span>
+            <span class="stat-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="5" x2="12" y2="19"/>
+                <polyline points="19 12 12 19 5 12"/>
+              </svg>
+            </span>
+          </div>
+          <h2 class="tabular">{{ totalExpense | currency:'INR':'symbol':'1.0-2' }}</h2>
+          <p class="stat-footnote">Across {{ categorySummary.length }} categories</p>
+        </div>
+
+        <div class="stat-card stat-savings">
+          <div class="stat-card-top">
+            <span class="stat-label">Net Savings</span>
+            <span class="stat-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+              </svg>
+            </span>
+          </div>
+          <h2 class="tabular">{{ netBalance | currency:'INR':'symbol':'1.0-2' }}</h2>
+          <p class="stat-footnote">
+            <span class="rate-pill" [ngClass]="savingsRate >= 0 ? 'rate-positive' : 'rate-negative'">
+              {{ savingsRate | number:'1.1-1' }}% savings rate
+            </span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Empty State when no data -->
+      <div *ngIf="transactions.length === 0" class="surface-card state-card empty-state">
+        <div class="empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21.21 15.89A10 10 0 1 1 8 2.83"/>
+            <path d="M22 12A10 10 0 0 0 12 2v10z"/>
+          </svg>
+        </div>
+        <h3>No analytics data yet</h3>
+        <p>Load a month of transactions in the Records tab or upload a bank statement PDF to visualize your income and spending.</p>
+        <button type="button" (click)="activeTab = 'transactions'" class="btn btn-primary">Go to Records</button>
+      </div>
+
+      <ng-container *ngIf="transactions.length > 0">
+        <!-- Chart Type Toggle Bar -->
+        <div class="section-bar">
+          <div>
+            <h3 class="section-title">Category Breakdown</h3>
+            <p class="section-subtitle">Compare how funds flow in and out across categories</p>
+          </div>
+          <div class="chart-type-toggle">
+            <span class="toggle-label">View:</span>
+            <div class="toggle-group" role="group" aria-label="Chart type">
+              <button type="button" [class.active]="summaryChartType === 'pie'" (click)="toggleChartType('pie')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21.21 15.89A10 10 0 1 1 8 2.83"/>
+                  <path d="M22 12A10 10 0 0 0 12 2v10z"/>
+                </svg>
+                <span>Pie</span>
+              </button>
+              <button type="button" [class.active]="summaryChartType === 'bar'" (click)="toggleChartType('bar')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="18" y1="20" x2="18" y2="10"/>
+                  <line x1="12" y1="20" x2="12" y2="4"/>
+                  <line x1="6" y1="20" x2="6" y2="14"/>
+                </svg>
+                <span>Bar</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Charts Grid -->
+        <div class="charts-container">
+          <div class="surface-card chart-box">
+            <div class="chart-header">
+              <h3>Income Breakdown</h3>
+              <span class="badge badge-credit">Credit</span>
+            </div>
+            <div class="canvas-wrapper">
+              <canvas baseChart [data]="incomePieData" [options]="currentOptions" [type]="summaryChartType"></canvas>
+            </div>
+          </div>
+
+          <div class="surface-card chart-box">
+            <div class="chart-header">
+              <h3>Expense Breakdown</h3>
+              <span class="badge badge-debit">Debit</span>
+            </div>
+            <div class="canvas-wrapper">
+              <canvas baseChart [data]="expensePieData" [options]="currentOptions" [type]="summaryChartType"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Detailed Expense Category Bars -->
+        <section class="surface-card category-section" *ngIf="categorySummary.length > 0">
+          <div class="chart-header">
+            <div>
+              <h3>Top Expense Categories</h3>
+              <p class="section-subtitle">Ranked share of total spending ({{ totalExpense | currency:'INR':'symbol':'1.0-0' }})</p>
+            </div>
+          </div>
+          <div class="category-list">
+            <div class="category-row" *ngFor="let cat of categorySummary; let i = index">
+              <div class="cat-info">
+                <div class="cat-name-wrap">
+                  <span class="cat-swatch" [style.background]="getCategoryColor(i)"></span>
+                  <span class="cat-name">{{ cat.name }}</span>
+                </div>
+                <div class="cat-metrics tabular">
+                  <span class="cat-amount">{{ cat.total | currency:'INR':'symbol':'1.0-0' }}</span>
+                  <span class="cat-percent">{{ cat.percent | number:'1.1-1' }}%</span>
+                </div>
+              </div>
+              <div class="progress-bar-bg">
+                <div
+                  class="progress-bar-fill"
+                  [style.width.%]="cat.percent"
+                  [style.background]="getCategoryColor(i)">
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </ng-container>
+    </main>
+
+    <!-- ===================== TRENDS TAB ===================== -->
+    <main *ngIf="activeTab === 'trends'" class="tab-panel trends-view">
+      <div class="surface-card toolbar-card trend-toolbar">
+        <div class="trend-filters">
+          <div class="field-group">
+            <label>From</label>
+            <div class="date-select-pair">
+              <select [(ngModel)]="trendMonthStart" class="control">
+                <option *ngFor="let m of months" [value]="m.val">{{ m.name }}</option>
+              </select>
+              <select [(ngModel)]="trendYearStart" class="control">
+                <option *ngFor="let y of years" [value]="y">{{ y }}</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label>To</label>
+            <div class="date-select-pair">
+              <select [(ngModel)]="trendMonthEnd" class="control">
+                <option *ngFor="let m of months" [value]="m.val">{{ m.name }}</option>
+              </select>
+              <select [(ngModel)]="trendYearEnd" class="control">
+                <option *ngFor="let y of years" [value]="y">{{ y }}</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-group field-category">
+            <label>Category</label>
+            <select [(ngModel)]="trendCategory" class="control">
+              <option *ngFor="let cat of availableCategories" [value]="cat">{{ cat }}</option>
+            </select>
+          </div>
+
+          <button type="button" (click)="fetchTrendData()" [disabled]="loading" class="btn btn-primary trend-btn">
+            <span *ngIf="loading" class="spinner-inline" aria-hidden="true"></span>
+            <svg *ngIf="!loading" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/>
+              <polyline points="17 6 23 6 23 12"/>
+            </svg>
+            <span>Analyze Trend</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Trend Summary KPI Cards -->
+      <div class="stats-grid" *ngIf="trendTotalInflow > 0 || trendTotalOutflow > 0">
+        <div class="stat-card stat-income">
+          <div class="stat-card-top">
+            <span class="stat-label">Total Inflow</span>
+            <span class="avg-pill">Avg {{ avgInflow | currency:'INR':'symbol':'1.0-0' }}/mo</span>
+          </div>
+          <h2 class="tabular">+{{ trendTotalInflow | currency:'INR':'symbol':'1.0-0' }}</h2>
+        </div>
+
+        <div class="stat-card stat-expense">
+          <div class="stat-card-top">
+            <span class="stat-label">Total Outflow</span>
+            <span class="avg-pill">Avg {{ avgOutflow | currency:'INR':'symbol':'1.0-0' }}/mo</span>
+          </div>
+          <h2 class="tabular">-{{ trendTotalOutflow | currency:'INR':'symbol':'1.0-0' }}</h2>
+        </div>
+
+        <div class="stat-card stat-savings">
+          <div class="stat-card-top">
+            <span class="stat-label">Net Cash Flow</span>
+            <span class="avg-pill">Avg {{ (avgInflow - avgOutflow) | currency:'INR':'symbol':'1.0-0' }}/mo</span>
+          </div>
+          <h2 class="tabular" [ngClass]="(trendTotalInflow - trendTotalOutflow) >= 0 ? 'text-success' : 'text-danger'">
+            {{ (trendTotalInflow - trendTotalOutflow) | currency:'INR':'symbol':'1.0-0' }}
+          </h2>
+        </div>
+      </div>
+
+      <!-- Trend Chart Card -->
+      <div class="surface-card chart-box full-width">
+        <div class="chart-header">
+          <div>
+            <h3>Monthly Comparison: {{ trendCategory }}</h3>
+            <p class="section-subtitle">Side-by-side inflow and outflow trend across selected period</p>
+          </div>
+        </div>
+
+        <div *ngIf="!hasTrendRun && trendTotalInflow === 0 && trendTotalOutflow === 0" class="chart-empty">
+          <div class="empty-icon small" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="20" x2="18" y2="10"/>
+              <line x1="12" y1="20" x2="12" y2="4"/>
+              <line x1="6" y1="20" x2="6" y2="14"/>
+            </svg>
+          </div>
+          <p>Select a date range and category above, then click <strong>Analyze Trend</strong>.</p>
+        </div>
+
+        <div class="canvas-wrapper large" *ngIf="hasTrendRun || trendTotalInflow > 0 || trendTotalOutflow > 0">
+          <canvas baseChart [data]="trendChartData" [options]="trendChartOptions" [type]="'bar'"></canvas>
+        </div>
+      </div>
+    </main>
+
+    <!-- ===================== AI ASSISTANT TAB ===================== -->
+    <main *ngIf="activeTab === 'aianalysys'" class="tab-panel ai-view">
+      <div class="surface-card ai-card">
+        <div class="ai-header">
+          <div class="ai-avatar" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3l1.912 5.813a2 2 0 0 0 1.275 1.275L21 12l-5.813 1.912a2 2 0 0 0-1.275 1.275L12 21l-1.912-5.813a2 2 0 0 0-1.275-1.275L3 12l5.813-1.912a2 2 0 0 0 1.275-1.275L12 3z"/>
+            </svg>
+          </div>
+          <div>
+            <h2>AI Financial Assistant</h2>
+            <p class="section-subtitle">Ask natural-language questions about your bank transactions powered by your local LLM</p>
+          </div>
+        </div>
+
+        <div class="ai-range-row">
+          <span class="range-label">Analysis Range</span>
+          <div class="range-inputs">
+            <input type="date" [(ngModel)]="aiTabStart" class="control">
+            <span class="range-sep">to</span>
+            <input type="date" [(ngModel)]="aiTabEnd" class="control">
+          </div>
+        </div>
+
+        <div class="quick-prompts">
+          <span class="quick-label">Try asking:</span>
+          <div class="chip-list">
+            <button
+              type="button"
+              class="prompt-chip"
+              *ngFor="let prompt of aiQuickPrompts"
+              (click)="applyQuickPrompt(prompt)">
+              {{ prompt }}
+            </button>
+          </div>
+        </div>
+
+        <div class="prompt-area">
+          <label for="ai-question">Your question</label>
+          <textarea
+            id="ai-question"
+            [(ngModel)]="userQuestion"
+            rows="3"
+            class="control ai-textarea"
+            placeholder="e.g., Why was my electricity bill high? or Give me a summary."></textarea>
+          <div class="prompt-footer">
+            <span class="prompt-hint">Analyzes saved transactions between {{ aiTabStart }} and {{ aiTabEnd }}</span>
+            <button type="button" (click)="askAi()" [disabled]="isAiThinking || !userQuestion.trim()" class="btn btn-ai">
+              <span *ngIf="isAiThinking" class="spinner-inline" aria-hidden="true"></span>
+              <svg *ngIf="!isAiThinking" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="22" y1="2" x2="11" y2="13"/>
+                <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+              </svg>
+              <span>{{ isAiThinking ? 'Analyzing data...' : 'Ask Assistant' }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI Response Card -->
+      <div class="surface-card ai-response-box" *ngIf="aiInsightResponse || isAiThinking">
+        <div class="ai-response-header">
+          <div class="response-title-wrap">
+            <span class="response-badge">AI Insight</span>
+            <span class="response-meta">{{ aiTabStart }} – {{ aiTabEnd }}</span>
+          </div>
+          <button
+            *ngIf="aiInsightResponse && !isAiThinking"
+            type="button"
+            class="btn btn-ghost btn-sm"
+            (click)="copyAiResponse()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+            <span>{{ copiedAiResponse ? 'Copied!' : 'Copy' }}</span>
+          </button>
+        </div>
+
+        <div *ngIf="isAiThinking" class="ai-skeleton" aria-label="Generating insight">
+          <div class="skeleton-line w-85"></div>
+          <div class="skeleton-line w-100"></div>
+          <div class="skeleton-line w-70"></div>
+          <p class="typing-status">Thinking through your transactions...</p>
+        </div>
+
+        <div *ngIf="!isAiThinking && aiInsightResponse" class="response-text">{{ aiInsightResponse }}</div>
+      </div>
+    </main>
+  </div>
+</div>

@@ -1,0 +1,15 @@
+# Production profile (safe to commit — no secrets)
+# Activate with: SPRING_PROFILES_ACTIVE=prod or --spring.profiles.active=prod
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+
+server:
+  error:
+    include-stacktrace: never
+    include-message: never
+
+llm:
+  log-stream: ${LLM_LOG_STREAM:false}
